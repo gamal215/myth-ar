@@ -33,7 +33,7 @@ function model(x,y,z,ry,sx,sy,sz){
   o[8]=s*sz; o[9]=0; o[10]=c*sz; o[11]=0;
   o[12]=x; o[13]=y; o[14]=z; o[15]=1;
   return o; }
-function hex(h){ return [parseInt(h.substr(1,2),16)/255, parseInt(h.substr(3,2),16)/255, parseInt(h.substr(5,2),16)/255]; }
+function hex(h){ if(typeof h!=='string') return h; return [parseInt(h.substr(1,2),16)/255, parseInt(h.substr(3,2),16)/255, parseInt(h.substr(5,2),16)/255]; }
 function shade(c,k){ return [c[0]*k, c[1]*k, c[2]*k]; }
 
 /* ---------- أشكال ---------- */
@@ -76,6 +76,18 @@ function cylMesh(sides){
   }
   return {p:new Float32Array(p), n:new Float32Array(n)};
 }
+function taperMesh(){
+  // a four-sided shaft that narrows toward the top
+  var p=[], n=[], top=0.62;
+  function quad(a,b,c,d,nx,ny,nz){ p.push(a[0],a[1],a[2], b[0],b[1],b[2], c[0],c[1],c[2], a[0],a[1],a[2], c[0],c[1],c[2], d[0],d[1],d[2]);
+    for(var i=0;i<6;i++) n.push(nx,ny,nz); }
+  var h=0.5, t=top*h;
+  quad([-h,-h,h],[h,-h,h],[t,h,t],[-t,h,t], 0,0.25,1);
+  quad([h,-h,-h],[-h,-h,-h],[-t,h,-t],[t,h,-t], 0,0.25,-1);
+  quad([h,-h,h],[h,-h,-h],[t,h,-t],[t,h,t], 1,0.25,0);
+  quad([-h,-h,-h],[-h,-h,h],[-t,h,t],[-t,h,-t], -1,0.25,0);
+  return {p:new Float32Array(p), n:new Float32Array(n)};
+}
 function planeMesh(){
   var p=[-0.5,0,-0.5, 0.5,0,-0.5, 0.5,0,0.5, -0.5,0,-0.5, 0.5,0,0.5, -0.5,0,0.5];
   var n=[]; for(var i=0;i<6;i++) n.push(0,1,0);
@@ -93,9 +105,9 @@ var VS = "attribute vec3 aPos; attribute vec3 aNormal;\n"+
 "  vD = length(wp.xyz - uCam);\n"+
 "  gl_Position = uVP * wp; }";
 var FS = "precision mediump float; varying vec3 vColor; varying float vD;\n"+
-"uniform vec3 uFog; uniform float uFogFar;\n"+
+"uniform vec3 uFog; uniform float uFogFar; uniform float uAlpha;\n"+
 "void main(){ float f = clamp(vD/uFogFar, 0.0, 0.92);\n"+
-"  gl_FragColor = vec4(mix(vColor, uFog, f), 1.0); }";
+"  gl_FragColor = vec4(mix(vColor, uFog, f), uAlpha); }";
 
 function Game(cfg){
   var canvas = document.getElementById('cv');
@@ -109,9 +121,9 @@ function Game(cfg){
   gl.attachShader(prog, sh(gl.VERTEX_SHADER,VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER,FS));
   gl.linkProgram(prog); gl.useProgram(prog);
   var A = { pos: gl.getAttribLocation(prog,'aPos'), nrm: gl.getAttribLocation(prog,'aNormal') };
-  var U = {}; ['uModel','uVP','uColor','uLight','uCam','uFog','uFogFar'].forEach(function(k){ U[k]=gl.getUniformLocation(prog,k); });
+  var U = {}; ['uModel','uVP','uColor','uLight','uCam','uFog','uFogFar','uAlpha'].forEach(function(k){ U[k]=gl.getUniformLocation(prog,k); });
 
-  var meshes = { box: boxMesh(), pyr: pyramidMesh(), cyl: cylMesh(8), plane: planeMesh() };
+  var meshes = { box: boxMesh(), pyr: pyramidMesh(), cyl: cylMesh(8), plane: planeMesh(), taper: taperMesh() };
   Object.keys(meshes).forEach(function(k){
     var m=meshes[k];
     m.bp=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,m.bp); gl.bufferData(gl.ARRAY_BUFFER,m.p,gl.STATIC_DRAW);
@@ -138,7 +150,9 @@ function Game(cfg){
   var quality = 1, scale = 1, fpsAvg = 60, lastT = 0, lowFor = 0;
 
   var colliders=[];
+  var glows=[];
   function addObj(o){ objs.push(o); return o; }
+  function addGlow(x,y,z,r,color,alpha){ glows.push({x:x,y:y,z:z,sx:r,sy:1,sz:r,c:hex(color),a:alpha}); }
   function collide(x,z,rad){
     for(var i=0;i<colliders.length;i++){
       var c=colliders[i];
@@ -172,17 +186,24 @@ function Game(cfg){
     (W.props||[]).forEach(function(p){
       if(p.type==='obelisk'){
         colliders.push({x0:p.x-0.9,x1:p.x+0.9,z0:p.z-0.9,z1:p.z+0.9});
-        block(p.x, 1.1, p.z, 1.6, 2.2, 1.6, P.stone);
-        addObj({mesh:'pyr', x:p.x,y:2.2,z:p.z, sx:1.6,sy:1.4,sz:1.6, ry:0, c:hex(P.stone)});
+        block(p.x, 0.2, p.z, 2.1, 0.4, 2.1, shade(hex(P.stone),1.15));
+        addObj({mesh:'taper', x:p.x,y:2.1,z:p.z, sx:1.35,sy:3.4,sz:1.35, ry:0, c:hex(P.stone)});
+        addObj({mesh:'pyr', x:p.x,y:4.0,z:p.z, sx:0.84,sy:0.75,sz:0.84, ry:0, c:shade(hex(P.stone),1.25)});
       } else if(p.type==='pillar'){
         colliders.push({x0:p.x-0.6,x1:p.x+0.6,z0:p.z-0.6,z1:p.z+0.6});
-        block(p.x, 1.5, p.z, 0.9, 3.0, 0.9, P.stone);
-        block(p.x, 3.1, p.z, 1.2, 0.3, 1.2, P.stone);
+        block(p.x, 0.18, p.z, 1.5, 0.36, 1.5, shade(hex(P.stone),1.2));
+        addObj({mesh:'cyl', x:p.x,y:1.85,z:p.z, sx:1.0,sy:3.0,sz:1.0, ry:0, c:hex(P.stone)});
+        block(p.x, 3.42, p.z, 1.35, 0.28, 1.35, shade(hex(P.stone),1.25));
+        block(p.x, 3.72, p.z, 1.6, 0.32, 1.6, shade(hex(P.stone),1.1));
       } else if(p.type==='statue'){
-        colliders.push({x0:p.x-1.8,x1:p.x+1.8,z0:p.z-1.2,z1:p.z+1.2});
-        block(p.x, 0.6, p.z, 3.4, 1.2, 2.2, P.stone);
-        block(p.x, 1.9, p.z-0.2, 1.8, 1.6, 1.8, P.stone);
-        block(p.x, 2.9, p.z-0.4, 1.2, 0.9, 1.2, P.stone);
+        colliders.push({x0:p.x-1.9,x1:p.x+1.9,z0:p.z-1.4,z1:p.z+1.4});
+        block(p.x, 0.25, p.z, 4.0, 0.5, 2.8, shade(hex(P.stone),1.2));   // المصطبة
+        block(p.x, 0.95, p.z+0.15, 3.3, 0.9, 1.9, P.stone);              // الجسم
+        block(p.x-1.15, 0.62, p.z-0.85, 0.7, 0.55, 1.5, P.stone);        // الرجل اليمين
+        block(p.x+1.15, 0.62, p.z-0.85, 0.7, 0.55, 1.5, P.stone);
+        block(p.x, 1.75, p.z-0.75, 1.15, 1.1, 1.0, P.stone);             // الرأس
+        addObj({mesh:'pyr', x:p.x,y:2.35,z:p.z-0.75, sx:1.6,sy:0.55,sz:1.3, ry:0, c:shade(hex(P.stone),1.3)}); // الغطاء
+        block(p.x, 1.55, p.z-0.15, 1.9, 0.5, 0.7, shade(hex(P.stone),0.85)); // الكتفين
       } else if(p.type==='rock'){
         block(p.x, 0.4, p.z, 1.6, 0.8, 1.4, P.dune, 'box', Math.random());
       } else if(p.type==='palm'){
@@ -203,8 +224,10 @@ function Game(cfg){
       colliders.push({x0:s.x-1.7,x1:s.x+1.7,z0:s.z-1.7,z1:s.z+1.7});
       block(s.x, 0.25, s.z, 3.2, 0.5, 3.2, P.stone);
       block(s.x, 1.5, s.z, 0.7, 2.4, 0.7, P.stone);
-      addObj({mesh:'plane', x:s.x,y:0.03,z:s.z, sx:3.6,sy:1,sz:3.6, ry:0, c:shade(ACCENT,0.45)});
-      var beam = addObj({mesh:'box', x:s.x,y:3.4,z:s.z, sx:0.3,sy:5.2,sz:0.3, ry:0, c:ACCENT});
+      addObj({mesh:'plane', x:s.x,y:0.04,z:s.z, sx:4.2,sy:1,sz:4.2, ry:0, c:shade(hex(P.warm||'#F0C46A'),0.55)});
+      addObj({mesh:'pyr', x:s.x,y:1.05,z:s.z, sx:0.9,sy:1.3,sz:0.9, ry:0, c:hex(P.warm||'#F0C46A')});
+      addGlow(s.x, 1.35, s.z, 1.6, P.warm||'#F0C46A', 0.30);
+      var beam = addObj({mesh:'box', x:s.x,y:3.4,z:s.z, sx:0.16,sy:5.2,sz:0.16, ry:0, c:shade(hex(P.warm||'#F0C46A'),1.1)});
       shrines.push({x:s.x, z:s.z, idx:idx, beam:beam});
     });
   })();
@@ -445,11 +468,11 @@ function Game(cfg){
   function draw(){
     resizeIfNeeded();
     var asp = canvas.width/canvas.height;
-    var camDist = 7.6, camH = 3.6 + S.camPitch*3.6;
+    var camDist = 6.8, camH = 2.5 + S.camPitch*3.0;
     var cx = S.px - Math.sin(S.camYaw)*camDist, cz = S.pz - Math.cos(S.camYaw)*camDist;
     cam = [cx, camH, cz];
     var P = persp(1.12, asp, 0.1, 95);
-    var V = lookAt(cam, [S.px, 1.25, S.pz], [0,1,0]);
+    var V = lookAt(cam, [S.px, 1.45, S.pz], [0,1,0]);
     VP = mul(P, V);
     gl.viewport(0,0,canvas.width,canvas.height);
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
@@ -460,14 +483,19 @@ function Game(cfg){
 
     if(window.__GDBG) window.__GDBG({px:S.px,pz:S.pz,yaw:S.pyaw,camYaw:S.camYaw,cam:cam.slice(),objs:objs.length,shrines:shrines.map(function(s){return [s.x,s.z];})});
     // اللاعب
-    var pb = {mesh:'box', x:S.px, y:0.75, z:S.pz, sx:0.62, sy:1.2, sz:0.5, ry:S.pyaw, c:hex(cfg.palette.player)};
-    var ph = {mesh:'box', x:S.px, y:1.58, z:S.pz, sx:0.42, sy:0.42, sz:0.42, ry:S.pyaw, c:hex(cfg.palette.playerHead||cfg.palette.player)};
-    var arm = {mesh:'box', x:S.px+Math.sin(S.pyaw)*0.55, y:1.05, z:S.pz+Math.cos(S.pyaw)*0.55, sx:0.22, sy:1.1, sz:0.22, ry:S.pyaw, c:ACCENT};
+    var swing = S.attack>0 ? Math.sin((0.42-S.attack)*14)*0.5 : 0;
+    var fx2=Math.sin(S.pyaw), fz2=Math.cos(S.pyaw), rx2=Math.cos(S.pyaw), rz2=-Math.sin(S.pyaw);
+    var pb = {mesh:'box', x:S.px, y:0.95, z:S.pz, sx:0.5, sy:0.85, sz:0.34, ry:S.pyaw, c:hex(cfg.palette.player)};
+    var plegs = {mesh:'box', x:S.px, y:0.3, z:S.pz, sx:0.42, sy:0.6, sz:0.3, ry:S.pyaw, c:shade(hex(cfg.palette.player),0.72)};
+    var psh2 = {mesh:'box', x:S.px, y:1.42, z:S.pz, sx:0.66, sy:0.16, sz:0.4, ry:S.pyaw, c:hex(cfg.palette.player)};
+    var ph = {mesh:'box', x:S.px, y:1.68, z:S.pz, sx:0.34, sy:0.34, sz:0.34, ry:S.pyaw, c:hex(cfg.palette.playerHead||cfg.palette.player)};
+    var arm = {mesh:'box', x:S.px+rx2*0.34+fx2*0.18, y:1.1, z:S.pz+rz2*0.34+fz2*0.18, sx:0.14, sy:0.5, sz:0.14, ry:S.pyaw, c:hex(cfg.palette.player)};
+    var staff = {mesh:'box', x:S.px+rx2*0.36+fx2*(0.35+swing*0.5), y:1.0+swing*0.15, z:S.pz+rz2*0.36+fz2*(0.35+swing*0.5), sx:0.1, sy:1.7, sz:0.1, ry:S.pyaw, c:ACCENT};
     var psh = {mesh:'plane', x:S.px, y:0.02, z:S.pz, sx:1.4, sy:1, sz:1.4, ry:0, c:shade(hex(cfg.palette.ground),0.5)};
     if(S.hurt>0){ pb.c=[1,1,1]; ph.c=[1,1,1]; }
 
     var list = objs.concat(foes.filter(function(f){return f.alive;}).reduce(function(a,f){ return a.concat(f.obj); },[]));
-    list.push(psh, pb, ph, arm);
+    list.push(psh, plegs, pb, psh2, ph, arm, staff);
     for(var i=0;i<list.length;i++){
       var o=list[i];
       if(o.dead) continue;
@@ -479,6 +507,23 @@ function Game(cfg){
       gl.uniformMatrix4fv(U.uModel,false, model(o.x,o.y,o.z,o.ry||0,o.sx,o.sy,o.sz));
       gl.uniform3fv(U.uColor, new Float32Array(o.c));
       gl.drawArrays(gl.TRIANGLES,0,m.count);
+    }
+    // لمعة المقامات: طبقة مخلوطة فوق المشهد
+    if(glows.length){
+      gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE); gl.depthMask(false);
+      gl.uniform1f(U.uAlpha, 1.0);
+      var pm=meshes.plane;
+      gl.bindBuffer(gl.ARRAY_BUFFER, pm.bp); gl.enableVertexAttribArray(A.pos); gl.vertexAttribPointer(A.pos,3,gl.FLOAT,false,0,0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, pm.bn); gl.enableVertexAttribArray(A.nrm); gl.vertexAttribPointer(A.nrm,3,gl.FLOAT,false,0,0);
+      for(var g=0;g<glows.length;g++){
+        var go=glows[g];
+        gl.uniform1f(U.uAlpha, go.a);
+        gl.uniformMatrix4fv(U.uModel,false, model(go.x,go.y,go.z,0,go.sx,go.sy,go.sz));
+        gl.uniform3fv(U.uColor, new Float32Array(go.c));
+        gl.drawArrays(gl.TRIANGLES,0,pm.count);
+      }
+      gl.uniform1f(U.uAlpha, 1.0);
+      gl.depthMask(true); gl.disable(gl.BLEND);
     }
   }
 
