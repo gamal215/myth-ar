@@ -96,18 +96,25 @@ function planeMesh(){
 
 /* ---------- المحرك ---------- */
 var VS = "attribute vec3 aPos; attribute vec3 aNormal;\n"+
-"uniform mat4 uModel; uniform mat4 uVP; uniform vec3 uColor; uniform vec3 uLight; uniform vec3 uCam;\n"+
-"varying vec3 vColor; varying float vD;\n"+
+"uniform mat4 uModel; uniform mat4 uVP;\n"+
+"varying vec3 vN; varying vec3 vW;\n"+
 "void main(){ vec4 wp = uModel * vec4(aPos,1.0);\n"+
-"  vec3 nn = normalize((uModel * vec4(aNormal,0.0)).xyz);\n"+
-"  float l = max(dot(nn, normalize(uLight)), 0.0);\n"+
-"  vColor = uColor * (0.78 + 0.42*l);\n"+
-"  vD = length(wp.xyz - uCam);\n"+
+"  vW = wp.xyz;\n"+
+"  vN = normalize((uModel * vec4(aNormal,0.0)).xyz);\n"+
 "  gl_Position = uVP * wp; }";
-var FS = "precision mediump float; varying vec3 vColor; varying float vD;\n"+
-"uniform vec3 uFog; uniform float uFogFar; uniform float uAlpha;\n"+
-"void main(){ float f = clamp(vD/uFogFar, 0.0, 0.92);\n"+
-"  gl_FragColor = vec4(mix(vColor, uFog, f), uAlpha); }";
+var FS = "precision mediump float;\n"+
+"varying vec3 vN; varying vec3 vW;\n"+
+"uniform vec3 uColor; uniform vec3 uCam; uniform vec3 uFog;\n"+
+"uniform vec3 uRimColor; uniform vec3 uWarmPos; uniform vec3 uWarmColor;\n"+
+"uniform float uFogFar; uniform float uAlpha; uniform float uRim; uniform float uWarmR;\n"+
+"void main(){\n"+
+"  vec3 V = normalize(uCam - vW);\n"+
+"  float rim = pow(1.0 - clamp(dot(normalize(vN), V), 0.0, 1.0), 2.6);\n"+
+"  float d = length(vW - uWarmPos);\n"+
+"  float w = clamp(1.0 - d/uWarmR, 0.0, 1.0); w = w*w*0.55;\n"+
+"  vec3 col = uColor + uRimColor*rim*uRim + uWarmColor*w;\n"+
+"  float f = clamp(length(uCam - vW)/uFogFar, 0.0, 0.95);\n"+
+"  gl_FragColor = vec4(mix(col, uFog, f*0.85), uAlpha); }";
 
 function Game(cfg){
   var canvas = document.getElementById('cv');
@@ -121,7 +128,7 @@ function Game(cfg){
   gl.attachShader(prog, sh(gl.VERTEX_SHADER,VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER,FS));
   gl.linkProgram(prog); gl.useProgram(prog);
   var A = { pos: gl.getAttribLocation(prog,'aPos'), nrm: gl.getAttribLocation(prog,'aNormal') };
-  var U = {}; ['uModel','uVP','uColor','uLight','uCam','uFog','uFogFar','uAlpha'].forEach(function(k){ U[k]=gl.getUniformLocation(prog,k); });
+  var U = {}; ['uModel','uVP','uColor','uCam','uFog','uFogFar','uAlpha','uRimColor','uWarmPos','uWarmColor','uRim','uWarmR'].forEach(function(k){ U[k]=gl.getUniformLocation(prog,k); });
 
   var meshes = { box: boxMesh(), pyr: pyramidMesh(), cyl: cylMesh(8), plane: planeMesh(), taper: taperMesh() };
   Object.keys(meshes).forEach(function(k){
@@ -136,7 +143,13 @@ function Game(cfg){
   gl.clearColor(BG[0],BG[1],BG[2],1);
   gl.enable(gl.DEPTH_TEST);
   gl.uniform3fv(U.uFog, BG);
-  gl.uniform3f(U.uLight, 0.45, 0.85, 0.3);
+  var RIM = hex(cfg.palette.rim || '#E9E2CE');
+  var WARM = hex(cfg.palette.warm || '#F0C46A');
+  gl.uniform3fv(U.uRimColor, new Float32Array(RIM));
+  gl.uniform3fv(U.uWarmColor, new Float32Array(WARM));
+  gl.uniform1f(U.uRim, 1.0);
+  gl.uniform1f(U.uWarmR, 9.5);
+  gl.uniform3f(U.uWarmPos, 0, 1.2, 0);
 
   /* حالة */
   var W = cfg.world, T = cfg.texts;
@@ -166,6 +179,7 @@ function Game(cfg){
     return [x,z];
   }
   function block(x,y,z,sx,sy,sz,color,mesh,ry){ return addObj({mesh:mesh||'box', x:x,y:y,z:z, sx:sx,sy:sy,sz:sz, ry:ry||0, c:hex(color)}); }
+  function shadowAt(x,z,r,k){ addObj({mesh:'plane', x:x,y:0.015,z:z, sx:r,sy:1,sz:r, ry:0, c:shade(hex(cfg.palette.ground||'#3A342B'), k||0.55)}); }
 
   /* ---------- بناء العالم ---------- */
   (function build(){
@@ -184,6 +198,7 @@ function Game(cfg){
     }
     // معالم
     (W.props||[]).forEach(function(p){
+      if(p.type!=='fire') shadowAt(p.x, p.z, (p.type==='statue'?5.2:2.6), 0.5);
       if(p.type==='obelisk'){
         colliders.push({x0:p.x-0.9,x1:p.x+0.9,z0:p.z-0.9,z1:p.z+0.9});
         block(p.x, 0.2, p.z, 2.1, 0.4, 2.1, shade(hex(P.stone),1.15));
@@ -226,7 +241,9 @@ function Game(cfg){
       block(s.x, 1.5, s.z, 0.7, 2.4, 0.7, P.stone);
       addObj({mesh:'plane', x:s.x,y:0.04,z:s.z, sx:4.2,sy:1,sz:4.2, ry:0, c:shade(hex(P.warm||'#F0C46A'),0.55)});
       addObj({mesh:'pyr', x:s.x,y:1.05,z:s.z, sx:0.9,sy:1.3,sz:0.9, ry:0, c:hex(P.warm||'#F0C46A')});
-      addGlow(s.x, 1.35, s.z, 1.6, P.warm||'#F0C46A', 0.30);
+      addGlow(s.x, 1.35, s.z, 1.5, P.warm||'#F0C46A', 0.34);
+      addGlow(s.x, 1.35, s.z, 3.2, P.warm||'#F0C46A', 0.14);
+      addGlow(s.x, 1.35, s.z, 5.6, P.warm||'#F0C46A', 0.07);
       var beam = addObj({mesh:'box', x:s.x,y:3.4,z:s.z, sx:0.16,sy:5.2,sz:0.16, ry:0, c:shade(hex(P.warm||'#F0C46A'),1.1)});
       shrines.push({x:s.x, z:s.z, idx:idx, beam:beam});
     });
@@ -479,6 +496,12 @@ function Game(cfg){
     gl.useProgram(prog);
     gl.uniformMatrix4fv(U.uVP,false,VP);
     gl.uniform3fv(U.uCam, new Float32Array(cam));
+    var wp=[0,1.2,0], wd=1e9;
+    for(var si=0;si<shrines.length;si++){
+      var sd=Math.hypot(shrines[si].x-cam[0], shrines[si].z-cam[2]);
+      if(sd<wd){ wd=sd; wp=[shrines[si].x,1.2,shrines[si].z]; }
+    }
+    gl.uniform3fv(U.uWarmPos, new Float32Array(wp));
     gl.uniform1f(U.uFogFar, 115);
 
     if(window.__GDBG) window.__GDBG({px:S.px,pz:S.pz,yaw:S.pyaw,camYaw:S.camYaw,cam:cam.slice(),objs:objs.length,shrines:shrines.map(function(s){return [s.x,s.z];})});
@@ -517,12 +540,12 @@ function Game(cfg){
       gl.bindBuffer(gl.ARRAY_BUFFER, pm.bn); gl.enableVertexAttribArray(A.nrm); gl.vertexAttribPointer(A.nrm,3,gl.FLOAT,false,0,0);
       for(var g=0;g<glows.length;g++){
         var go=glows[g];
-        gl.uniform1f(U.uAlpha, go.a);
+        gl.uniform1f(U.uAlpha, go.a); gl.uniform1f(U.uRim, 0.0);
         gl.uniformMatrix4fv(U.uModel,false, model(go.x,go.y,go.z,0,go.sx,go.sy,go.sz));
         gl.uniform3fv(U.uColor, new Float32Array(go.c));
         gl.drawArrays(gl.TRIANGLES,0,pm.count);
       }
-      gl.uniform1f(U.uAlpha, 1.0);
+      gl.uniform1f(U.uAlpha, 1.0); gl.uniform1f(U.uRim, 1.0);
       gl.depthMask(true); gl.disable(gl.BLEND);
     }
   }
