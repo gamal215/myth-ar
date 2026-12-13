@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#121114">
+<title>الميزان — رحلة في العالم الآخر</title>
+<meta name="author" content="جمال أيمن">
+<meta name="description" content="لعبة أكشن صغيرة في المتصفح: اعبر الصحراء، وقف عند المقامات، ووصل للضريح الأخير.">
+<style>
+  :root{--bg:#121114;--surface:#1F2220;--line:#2E2D2C;--dim:#686C5A;--text:#FFFFFF;--accent:#D3FD37}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--text);overflow:hidden;
+    font-family:"Noto Naskh Arabic","Segoe UI",Tahoma,Arial,sans-serif;-webkit-user-select:none;user-select:none}
+  #cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+  .hide{display:none!important}
+
+  /* شريط الهدف */
+  #top{position:fixed;top:0;right:0;left:0;padding:10px 14px;display:flex;align-items:center;gap:10px;
+    background:linear-gradient(180deg,rgba(18,17,20,.92),rgba(18,17,20,0));pointer-events:none}
+  #diamond{width:11px;height:11px;background:var(--accent);transform:rotate(45deg);flex:0 0 auto;
+    box-shadow:0 0 10px rgba(211,253,55,.55)}
+  #obj{font-size:.95rem;line-height:1.5;font-weight:600}
+  #hp{position:fixed;bottom:16px;right:16px;left:16px;height:6px;background:rgba(255,255,255,.12);border-radius:99px;overflow:hidden}
+  #hpfill{height:100%;width:100%;background:var(--accent);transition:width .18s linear}
+  #msg{position:fixed;left:50%;bottom:64px;transform:translateX(-50%);background:var(--surface);
+    border:1px solid var(--line);color:var(--text);padding:8px 14px;border-radius:10px;font-size:.88rem;white-space:nowrap}
+  #marker{position:fixed;top:0;left:0;width:22px;height:22px;border:2px solid var(--accent);
+    transform:rotate(45deg);pointer-events:none;transition:opacity .2s}
+
+  /* تحكم */
+  #stick{position:fixed;bottom:44px;left:20px;width:118px;height:118px;border-radius:50%;
+    border:1px solid var(--line);background:rgba(31,34,32,.55);touch-action:none}
+  #knob{position:absolute;left:50%;top:50%;width:48px;height:48px;margin:-24px 0 0 -24px;border-radius:50%;
+    background:var(--surface);border:1px solid var(--dim);transition:transform .06s linear}
+  #atk{position:fixed;bottom:52px;left:150px;width:74px;height:74px;border-radius:50%;
+    background:var(--accent);color:#121114;border:0;font-weight:800;font-size:.9rem;font-family:inherit;
+    box-shadow:0 0 22px rgba(211,253,55,.28)}
+  #atk:active{transform:scale(.95)}
+
+  /* نوافذ */
+  .sheet{position:fixed;inset:0;background:rgba(18,17,20,.93);display:flex;align-items:center;justify-content:center;padding:22px;z-index:9}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:20px;max-width:420px;width:100%}
+  .card h1{margin:0 0 6px;font-size:1.45rem}
+  .card p{margin:0 0 12px;color:var(--dim);font-size:.92rem;line-height:1.8}
+  .card b{color:var(--text)}
+  .btn{width:100%;min-height:50px;border:0;border-radius:12px;background:var(--accent);color:#121114;
+    font-weight:800;font-size:1rem;font-family:inherit}
+  .btn.ghost{background:transparent;color:var(--text);border:1px solid var(--line);margin-top:8px}
+  .row{display:flex;gap:8px;margin-top:10px}
+  .row .btn{margin:0}
+  .k{display:inline-block;border:1px solid var(--line);border-radius:6px;padding:0 6px;color:var(--text);font-size:.82rem}
+  .foot{margin-top:14px;text-align:center;color:var(--dim);font-size:.76rem}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+
+<div id="top"><span id="diamond"></span><span id="obj">…</span></div>
+<div id="hp"><div id="hpfill"></div></div>
+<div id="msg" class="hide"></div>
+<div id="marker"></div>
+
+<div id="stick"><div id="knob"></div></div>
+<button id="atk">اضرب</button>
+
+<div id="intro" class="sheet">
+  <div class="card">
+    <h1>الميزان</h1>
+    <p>رحلة قصيرة في أرض مصرية قديمة. امشي على الطريق، وقف عند <b>المقامات</b> تتشفى وتاخد نقطة رجوع، ووصل للضريح الأخير.</p>
+    <p>العلامة <b style="color:#D3FD37">المربعة</b> اللي على الشاشة بتشاور على الضريح. لو متّ، بترجع لأقرب مقام وصّلته.</p>
+    <div class="row"><span class="k">عصا التحكم</span><span class="k">اسحب للبص</span><span class="k">اضرب</span></div>
+    <div style="height:12px"></div>
+    <button class="btn" id="begin">ابدأ</button>
+    <div class="foot">© جمال أيمن — مجانية، وبتشتغل من غير تحميل ولا حساب.</div>
+  </div>
+</div>
+
+<div id="win" class="sheet hide">
+  <div class="card">
+    <h1>وصلت</h1>
+    <p>الضريح الأخير. الوقت: <b id="winTime">00:00</b></p>
+    <button class="btn" id="again">من الأول</button>
+    <div class="foot">© جمال أيمن</div>
+  </div>
+</div>
+
+<div id="dead" class="sheet hide">
+  <div class="card"><h1>رجعت للمقام</h1><p>اللي وصّلته محفوظ. جرّب تاني.</p></div>
+</div>
+
+<div id="nogl" class="sheet hide">
+  <div class="card"><h1>المتصفح مش مساعد</h1><p>اللعبة محتاجة WebGL. جرّب تحديث المتصفح.</p></div>
+</div>
+
+<script src="engine.js"></script>
+<script>
+window.MYTH_WORLD = {
+  id:'egypt',
+  palette:{ bg:'#121114', accent:'#D3FD37', ground:'#463F32', dune:'#544936', stone:'#34372F',
+            water:'#1B2126', player:'#8C8F7C', playerHead:'#D9DBC8', foe:'#3C3F36', foeHead:'#787C64' },
+  texts:{ objective:'وصل للضريح الأخير — العلامة اللي على الشاشة بتشاور عليه',
+          healed:'المقام شفاك', saved:'المقام ده بقى نقطة رجوع' },
+  world:{
+    size:46, start:[0,20], river:{z:-21, w:7},
+    shrines:[ {x:5,z:9}, {x:-6,z:-3}, {x:4,z:-15} ],
+    props:[
+      {type:'obelisk', x:-5, z:13},{type:'obelisk', x:5, z:13},
+      {type:'pillar', x:-4, z:2},{type:'pillar', x:4, z:2},
+      {type:'pillar', x:-4, z:-6},{type:'pillar', x:4, z:-6},
+      {type:'rock', x:-12, z:8},{type:'rock', x:13, z:4},{type:'rock', x:-14, z:-8},
+      {type:'rock', x:11, z:-16},{type:'rock', x:-8, z:-18},
+      {type:'fire', x:-6, z:9},{type:'fire', x:6, z:9},
+      {type:'fire', x:-9, z:-3},{type:'fire', x:6, z:-14},
+      {type:'pillar', x:-5, z:-12},{type:'pillar', x:5, z:-12},
+      {type:'obelisk', x:-11, z:2},{type:'obelisk', x:11, z:2},
+      {type:'rock', x:-3, z:16},{type:'rock', x:3, z:15},
+      {type:'statue', x:0, z:-19}
+    ],
+    foes:[ {x:-2,z:3,hp:60}, {x:-7,z:-2,hp:60}, {x:8,z:-7,hp:60}, {x:-2,z:-13,hp:80} ]
+  }
+};
+MythGame(window.MYTH_WORLD);
+</script>
+</body>
+</html>
