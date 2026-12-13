@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#121114">
+<title>أساطير — ألعاب صغيرة في المتصفح</title>
+<meta name="author" content="جمال أيمن">
+<style>
+  :root{--bg:#121114;--surface:#1F2220;--line:#2E2D2C;--dim:#686C5A;--text:#FFFFFF;--accent:#D3FD37}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:"Noto Naskh Arabic","Segoe UI",Tahoma,Arial,sans-serif;
+    min-height:100vh;display:flex;align-items:center;justify-content:center;padding:22px}
+  .wrap{width:100%;max-width:460px}
+  h1{font-size:1.7rem;margin:0 0 4px}
+  p.sub{color:var(--dim);margin:0 0 18px;font-size:.92rem;line-height:1.8}
+  a.card{display:block;text-decoration:none;color:inherit;background:var(--surface);border:1px solid var(--line);
+    border-radius:16px;padding:16px;margin-bottom:12px;transition:border-color .15s}
+  a.card:active{border-color:var(--accent)}
+  .row{display:flex;align-items:center;gap:10px}
+  .dot{width:10px;height:10px;background:var(--accent);transform:rotate(45deg);flex:0 0 auto}
+  .t{font-weight:700;font-size:1.05rem}
+  .d{color:var(--dim);font-size:.85rem;line-height:1.7;margin-top:6px}
+  .soon{opacity:.5}
+  footer{margin-top:16px;text-align:center;color:var(--dim);font-size:.76rem;line-height:1.9}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>أساطير</h1>
+  <p class="sub">ألعاب صغيرة في المتصفح. من غير تحميل، من غير حساب، وبتشتغل على الموبايل.</p>
+
+  <a class="card" href="egypt.html">
+    <div class="row"><span class="dot"></span><span class="t">الميزان</span></div>
+    <div class="d">رحلة في أرض مصرية قديمة. امشي على الطريق، وقف عند المقامات، ووصل للضريح الأخير.</div>
+  </a>
+
+  <a class="card soon" href="#" onclick="return false">
+    <div class="row"><span class="dot"></span><span class="t">زرقاء اليمامة</span></div>
+    <div class="d">أساطير وفولكلور شعبي — قريبًا.</div>
+  </a>
+
+  <footer>© جمال أيمن — مجانية بالكامل.</footer>
+</div>
+</body>
+</html>
