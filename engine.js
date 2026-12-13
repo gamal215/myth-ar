@@ -185,6 +185,14 @@ function Game(cfg){
         block(p.x, 2.9, p.z-0.4, 1.2, 0.9, 1.2, P.stone);
       } else if(p.type==='rock'){
         block(p.x, 0.4, p.z, 1.6, 0.8, 1.4, P.dune, 'box', Math.random());
+      } else if(p.type==='palm'){
+        colliders.push({x0:p.x-0.4,x1:p.x+0.4,z0:p.z-0.4,z1:p.z+0.4});
+        block(p.x, 1.9, p.z, 0.34, 3.8, 0.34, P.trunk||P.stone);
+        addObj({mesh:'pyr', x:p.x,y:4.0,z:p.z, sx:2.6,sy:1.1,sz:2.6, ry:0.6, c:hex(P.leaf||P.dune)});
+        addObj({mesh:'pyr', x:p.x,y:3.7,z:p.z, sx:3.1,sy:0.9,sz:1.4, ry:0.2, c:hex(P.leaf||P.dune)});
+      } else if(p.type==='tent'){
+        addObj({mesh:'pyr', x:p.x,y:0.9,z:p.z, sx:3.4,sy:1.8,sz:3.4, ry:0.4, c:hex(P.tent||P.dune)});
+        block(p.x, 0.9, p.z, 0.16, 2.2, 0.16, P.stone);
       } else if(p.type==='fire'){
         block(p.x, 0.3, p.z, 1.1, 0.6, 1.1, P.stone);
         addObj({mesh:'pyr', x:p.x,y:0.9,z:p.z, sx:0.8,sy:1.1,sz:0.8, ry:0, c:ACCENT});
@@ -448,7 +456,7 @@ function Game(cfg){
     gl.useProgram(prog);
     gl.uniformMatrix4fv(U.uVP,false,VP);
     gl.uniform3fv(U.uCam, new Float32Array(cam));
-    gl.uniform1f(U.uFogFar, 72);
+    gl.uniform1f(U.uFogFar, 115);
 
     if(window.__GDBG) window.__GDBG({px:S.px,pz:S.pz,yaw:S.pyaw,camYaw:S.camYaw,cam:cam.slice(),objs:objs.length,shrines:shrines.map(function(s){return [s.x,s.z];})});
     // اللاعب
